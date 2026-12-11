@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pratinjau Responsif</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
@@ -34,6 +34,11 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #custom.on{display:flex}
 #custom input{width:78px;flex:none;padding:9px 8px;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
+html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+#rec::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#E5483B;margin-right:7px}
+#rec.on{background:#E5483B;border-color:#E5483B;color:#fff}
+#rec.on::before{background:#fff;border-radius:2px}
+#rect{margin:0;color:#E5483B;font-weight:600}
 main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow:hidden}
 .size{font-size:.85rem;color:var(--muted);margin-bottom:10px;font-variant-numeric:tabular-nums}
 .stage{flex:1;width:100%;min-height:0;display:flex;align-items:flex-start;justify-content:center}
@@ -79,6 +84,8 @@ iframe{display:block;border:0;background:#fff;border-radius:10px}
     <button data-m="tablet" aria-pressed="false">Tablet</button>
     <button data-m="phone" aria-pressed="false">Smartphone</button>
     <button id="rot" title="Putar layar">Putar</button>
+    <button id="rec" title="Rekam bingkai pratinjau">Rekam</button>
+    <span id="rect" class="size" hidden>00:00</span>
   </div>
 </header>
 <main>
@@ -97,6 +104,7 @@ function render(){
   stage.innerHTML=`<div class="device ${mode}"><iframe src="${src}" width="${w}" height="${h}" title="Pratinjau"></iframe></div>`;
   sizeEl.textContent=`${w} × ${h} px`;
   fit();
+  if(window.recrop)recrop();
 }
 function fit(){
   const d=stage.querySelector(".device"); if(!d)return;
@@ -130,6 +138,57 @@ function syncSel(){const d=mode==="desktop";dsel.hidden=!d;if(!d)cbox.classList.
 dsel.onchange=setDesktop; cw.onchange=setDesktop; ch.onchange=setDesktop;
 document.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click",syncSel));
 addEventListener("resize",fit);
+
+/* Blokir zoom halaman (khusus alat uji mode) */
+addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
+addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["+","-","=","_","0"].includes(e.key))e.preventDefault();});
+["gesturestart","gesturechange","gestureend"].forEach(t=>addEventListener(t,e=>e.preventDefault()));
+document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+
+/* Rekam layar: hanya bingkai perangkat yang terpilih */
+let rec=null,chunks=[],track=null,tmr=null;
+const recBtn=document.getElementById("rec"),recT=document.getElementById("rect");
+if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia||!window.MediaRecorder)recBtn.hidden=true;
+async function recrop(){
+  if(!rec||!track||!track.cropTo||!window.CropTarget)return;
+  const d=stage.querySelector(".device");
+  try{if(d)await track.cropTo(await CropTarget.fromElement(d));}catch(e){}
+}
+function resetRecUI(){
+  clearInterval(tmr);recT.hidden=true;recBtn.classList.remove("on");recBtn.textContent="Rekam";rec=null;track=null;
+}
+async function startRec(){
+  if(!stage.querySelector(".device")){sizeEl.textContent="Tampilkan website dulu sebelum merekam";return;}
+  let st;
+  try{
+    st=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false,preferCurrentTab:true,selfBrowserSurface:"include"});
+  }catch(e){return;}
+  track=st.getVideoTracks()[0];
+  let cropped=false;
+  if(window.CropTarget&&track.cropTo){
+    try{await track.cropTo(await CropTarget.fromElement(stage.querySelector(".device")));cropped=true;}catch(e){}
+  }
+  chunks=[];
+  const mt=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+  const mr=new MediaRecorder(st,mt?{mimeType:mt,videoBitsPerSecond:8e6}:{videoBitsPerSecond:8e6});
+  mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  mr.onstop=()=>{
+    st.getTracks().forEach(t=>t.stop());
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob(chunks,{type:"video/webm"}));
+    a.download=`rekaman-${mode}-${Date.now()}.webm`;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    resetRecUI();
+  };
+  track.onended=()=>{if(mr.state!=="inactive")mr.stop();};
+  rec=mr;mr.start(1000);
+  const t0=Date.now();
+  recBtn.classList.add("on");recBtn.textContent="Berhenti";recT.hidden=false;recT.textContent="00:00";
+  tmr=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);recT.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");},500);
+  if(!cropped)sizeEl.textContent="Merekam seluruh tab. Pilih \u201CTab ini\u201D di Chrome/Edge agar hanya bingkai yang terekam.";
+}
+recBtn.onclick=()=>{if(rec&&rec.state!=="inactive")rec.stop();else startRec();};
 </script>
 </body>
 </html>
