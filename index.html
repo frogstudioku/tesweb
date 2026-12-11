@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pratinjau Responsif</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#E4E7EE; --dot:#C3C9D6; --panel:#FFFFFF; --ink:#1A2233; --muted:#5E6880;
+  --accent:#2F5BFF; --accent-ink:#FFFFFF; --frame:#1A2233; --line:#D3D8E3;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#121722; --dot:#252D3D; --panel:#1B2130; --ink:#E8ECF5; --muted:#8F99B0;
+  --accent:#6E8BFF; --accent-ink:#0E1220; --frame:#05070C; --line:#2A3245; color-scheme:dark;}}
+:root[data-theme="dark"]{--canvas:#121722;--dot:#252D3D;--panel:#1B2130;--ink:#E8ECF5;--muted:#8F99B0;--accent:#6E8BFF;--accent-ink:#0E1220;--frame:#05070C;--line:#2A3245;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);
+  background:var(--canvas) radial-gradient(var(--dot) 1px,transparent 1.2px) 0 0/18px 18px;display:flex;flex-direction:column}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+h1{font-size:1.15rem;font-weight:800;margin:0;letter-spacing:-.02em;margin-right:auto}
+form{display:flex;gap:8px;flex:1 1 380px}
+input{flex:1;min-width:0;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink)}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 14px}
+button.primary,button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.modes{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+select{font:inherit;font-weight:600;padding:9px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#custom{display:none;gap:4px;align-items:center;color:var(--muted)}
+#custom.on{display:flex}
+#custom input{width:78px;flex:none;padding:9px 8px;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow:hidden}
+.size{font-size:.85rem;color:var(--muted);margin-bottom:10px;font-variant-numeric:tabular-nums}
+.stage{flex:1;width:100%;min-height:0;display:flex;align-items:flex-start;justify-content:center}
+.device{background:var(--frame);padding:12px;border-radius:22px;transform-origin:top center;box-shadow:0 20px 50px -20px rgba(10,15,30,.45)}
+.device.desktop{border-radius:12px;padding:28px 10px 10px;position:relative}
+.device.desktop::before{content:"";position:absolute;top:11px;left:14px;width:42px;height:8px;
+  background:radial-gradient(circle,#FF5F57 4px,transparent 4.5px) 0 0/14px 8px repeat-x}
+.device.phone{border-radius:38px;padding:14px}
+iframe{display:block;border:0;background:#fff;border-radius:10px}
+.device.phone iframe{border-radius:26px}
+.empty{color:var(--muted);text-align:center;max-width:34ch;line-height:1.5;margin:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pratinjau Responsif</h1>
+  <form id="f">
+    <input id="url" type="text" inputmode="url" placeholder="Tempel link website, mis. arifitriansyah.site" aria-label="Link website">
+    <button class="primary" type="submit">Tampilkan</button>
+  </form>
+  <div class="modes" role="group" aria-label="Mode tampilan">
+    <button data-m="desktop" aria-pressed="true">Desktop</button>
+    <select id="dsize" aria-label="Ukuran desktop">
+      <option value="1024x768">1024 × 768 (laptop kecil)</option>
+      <option value="1280x720">1280 × 720 (HD)</option>
+      <option value="1280x800">1280 × 800</option>
+      <option value="1366x768">1366 × 768 (laptop umum)</option>
+      <option value="1440x900" selected>1440 × 900 (MacBook Air)</option>
+      <option value="1536x864">1536 × 864 (laptop Windows)</option>
+      <option value="1600x900">1600 × 900</option>
+      <option value="1680x1050">1680 × 1050</option>
+      <option value="1920x1080">1920 × 1080 (Full HD)</option>
+      <option value="1920x1200">1920 × 1200</option>
+      <option value="2560x1440">2560 × 1440 (2K / QHD)</option>
+      <option value="3440x1440">3440 × 1440 (ultrawide)</option>
+      <option value="3840x2160">3840 × 2160 (4K)</option>
+      <option value="custom">Ukuran sendiri…</option>
+    </select>
+    <span id="custom">
+      <input id="cw" type="number" min="200" max="7680" value="1440" aria-label="Lebar (px)">×
+      <input id="ch" type="number" min="200" max="4320" value="900" aria-label="Tinggi (px)">
+    </span>
+    <button data-m="tablet" aria-pressed="false">Tablet</button>
+    <button data-m="phone" aria-pressed="false">Smartphone</button>
+    <button id="rot" title="Putar layar">Putar</button>
+  </div>
+</header>
+<main>
+  <div class="size" id="size"></div>
+  <div class="stage" id="stage">
+    <p class="empty" id="empty">Tempel link website di atas, tekan Tampilkan, lalu pilih mode.</p>
+  </div>
+</main>
+<script>
+const S={desktop:[1440,900],tablet:[820,1180],phone:[390,844]};
+let mode="desktop",rot=false,src="";
+const stage=document.getElementById("stage"),sizeEl=document.getElementById("size");
+function render(){
+  if(!src)return;
+  let [w,h]=S[mode]; if(rot)[w,h]=[h,w];
+  stage.innerHTML=`<div class="device ${mode}"><iframe src="${src}" width="${w}" height="${h}" title="Pratinjau"></iframe></div>`;
+  sizeEl.textContent=`${w} × ${h} px`;
+  fit();
+}
+function fit(){
+  const d=stage.querySelector(".device"); if(!d)return;
+  d.style.transform="none";
+  const s=Math.min(1,stage.clientWidth/d.offsetWidth,stage.clientHeight/d.offsetHeight);
+  d.style.transform=`scale(${s})`;
+  sizeEl.textContent=sizeEl.textContent.replace(/ · .*/,"")+(s<1?` · skala ${Math.round(s*100)}%`:"");
+}
+document.getElementById("f").onsubmit=e=>{
+  e.preventDefault();
+  let v=document.getElementById("url").value.trim(); if(!v)return;
+  if(!/^https?:\/\//i.test(v))v="https://"+v;
+  src=v.replace(/"/g,"%22"); render();
+};
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{
+  mode=b.dataset.m;
+  document.querySelectorAll("[data-m]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  render();
+});
+document.getElementById("rot").onclick=()=>{rot=!rot;render();};
+const dsel=document.getElementById("dsize"),cbox=document.getElementById("custom"),
+  cw=document.getElementById("cw"),ch=document.getElementById("ch");
+function setDesktop(){
+  const c=dsel.value==="custom"; cbox.classList.toggle("on",c);
+  if(c){const w=Math.max(200,Math.min(7680,+cw.value||1440)),h=Math.max(200,Math.min(4320,+ch.value||900));S.desktop=[w,h];}
+  else S.desktop=dsel.value.split("x").map(Number);
+  if(mode!=="desktop"){mode="desktop";document.querySelectorAll("[data-m]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.m==="desktop"));}
+  syncSel(); render();
+}
+function syncSel(){const d=mode==="desktop";dsel.hidden=!d;if(!d)cbox.classList.remove("on");else cbox.classList.toggle("on",dsel.value==="custom");}
+dsel.onchange=setDesktop; cw.onchange=setDesktop; ch.onchange=setDesktop;
+document.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click",syncSel));
+addEventListener("resize",fit);
+</script>
+</body>
+</html>
