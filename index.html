@@ -96,6 +96,7 @@ iframe{display:block;border:0;background:#fff;border-radius:10px}
       <option value="20">20 detik</option>
       <option value="30">30 detik</option>
     </select>
+    <button id="srv" title="Alamat server perekam">Server</button>
     <button id="rec" title="Rekam bingkai pratinjau">Rekam</button>
     <span id="rect" class="size" hidden>00:00</span>
     <button id="dl" hidden>Unduh MP4</button>
@@ -162,13 +163,30 @@ let rec=null,raf=0,tmr=null,last=null;
 const recBtn=document.getElementById("rec"),recT=document.getElementById("rect"),dl=document.getElementById("dl");
 const lockEls=()=>document.querySelectorAll("header button:not(#rec),header select,header input");
 const durEl=document.getElementById("dur");
-const canLocal=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&window.MediaRecorder);
-let serverOK=false;
-if(!canLocal){recBtn.disabled=true;recBtn.textContent="Rekam (butuh server)";}
-fetch("/api/health").then(r=>r.ok?r.json():null).then(j=>{
-  if(j&&j.ok){serverOK=true;recBtn.disabled=false;recBtn.textContent="Rekam";recBtn.title="Direkam oleh server";
-    document.getElementById("fps").hidden=true;durEl.hidden=false;}
-}).catch(()=>{});
+const isTouch=/iPhone|iPad|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+const canLocal=!isTouch&&!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&window.MediaRecorder);
+let serverOK=false,API="";
+try{API=localStorage.getItem("srv")||"";}catch(e){}
+function setNoServer(){
+  serverOK=false;document.getElementById("fps").hidden=false;durEl.hidden=true;recBtn.title="";
+  if(canLocal){recBtn.disabled=false;recBtn.textContent="Rekam";}
+  else{recBtn.disabled=true;recBtn.textContent="Rekam (hubungkan server)";}
+}
+function checkServer(){
+  fetch(API+"/api/health").then(r=>r.ok?r.json():null).then(j=>{
+    if(j&&j.ok){serverOK=true;recBtn.disabled=false;recBtn.textContent="Rekam";recBtn.title="Direkam oleh server";
+      document.getElementById("fps").hidden=true;durEl.hidden=false;sizeEl.textContent="Server terhubung";}
+    else setNoServer();
+  }).catch(setNoServer);
+}
+setNoServer();checkServer();
+document.getElementById("srv").onclick=()=>{
+  const v=prompt("Tempel alamat server, contoh: https://nama-app.onrender.com",API);
+  if(v===null)return;
+  API=v.trim().replace(/\/+$/,"");
+  try{localStorage.setItem("srv",API);}catch(e){}
+  checkServer();
+};
 function resetRecUI(){
   cancelAnimationFrame(raf);clearInterval(tmr);recT.hidden=true;
   recBtn.classList.remove("on");recBtn.textContent="Rekam";
@@ -227,7 +245,7 @@ async function serverRecord(){
   lockEls().forEach(e=>e.disabled=true);recBtn.disabled=true;recBtn.textContent="Merekam\u2026";dl.hidden=true;
   sizeEl.textContent=`Server sedang merekam ${W} \u00D7 ${H} px, tunggu sekitar ${dur+25} detik`;
   try{
-    const r=await fetch("/api/record",{method:"POST",headers:{"Content-Type":"application/json"},
+    const r=await fetch(API+"/api/record",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({url:src,width:W,height:H,mode,seconds:dur})});
     if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"Server menolak permintaan");}
     const b=await r.blob();
