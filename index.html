@@ -90,6 +90,12 @@ iframe{display:block;border:0;background:#fff;border-radius:10px}
       <option value="90">90 fps</option>
       <option value="120">120 fps</option>
     </select>
+    <select id="dur" aria-label="Durasi rekaman" hidden>
+      <option value="5">5 detik</option>
+      <option value="10" selected>10 detik</option>
+      <option value="20">20 detik</option>
+      <option value="30">30 detik</option>
+    </select>
     <button id="rec" title="Rekam bingkai pratinjau">Rekam</button>
     <span id="rect" class="size" hidden>00:00</span>
     <button id="dl" hidden>Unduh MP4</button>
@@ -155,7 +161,14 @@ document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault
 let rec=null,raf=0,tmr=null,last=null;
 const recBtn=document.getElementById("rec"),recT=document.getElementById("rect"),dl=document.getElementById("dl");
 const lockEls=()=>document.querySelectorAll("header button:not(#rec),header select,header input");
-if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia||!window.MediaRecorder)recBtn.hidden=true;
+const durEl=document.getElementById("dur");
+const canLocal=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&window.MediaRecorder);
+let serverOK=false;
+if(!canLocal){recBtn.disabled=true;recBtn.textContent="Rekam (butuh server)";}
+fetch("/api/health").then(r=>r.ok?r.json():null).then(j=>{
+  if(j&&j.ok){serverOK=true;recBtn.disabled=false;recBtn.textContent="Rekam";recBtn.title="Direkam oleh server";
+    document.getElementById("fps").hidden=true;durEl.hidden=false;}
+}).catch(()=>{});
 function resetRecUI(){
   cancelAnimationFrame(raf);clearInterval(tmr);recT.hidden=true;
   recBtn.classList.remove("on");recBtn.textContent="Rekam";
@@ -207,12 +220,30 @@ async function startRec(){
   tmr=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);recT.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");},500);
   sizeEl.textContent=`Merekam ${W} \u00D7 ${H} px \u00B7 ${fps} fps`;
 }
+async function serverRecord(){
+  const fr=stage.querySelector("iframe");
+  if(!fr){sizeEl.textContent="Tampilkan website dulu sebelum merekam";return;}
+  const W=+fr.getAttribute("width"),H=+fr.getAttribute("height"),dur=+durEl.value;
+  lockEls().forEach(e=>e.disabled=true);recBtn.disabled=true;recBtn.textContent="Merekam\u2026";dl.hidden=true;
+  sizeEl.textContent=`Server sedang merekam ${W} \u00D7 ${H} px, tunggu sekitar ${dur+25} detik`;
+  try{
+    const r=await fetch("/api/record",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({url:src,width:W,height:H,mode,seconds:dur})});
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"Server menolak permintaan");}
+    const b=await r.blob();
+    if(last)URL.revokeObjectURL(last.url);
+    last={url:URL.createObjectURL(b),name:`rekaman-${mode}-${W}x${H}-${Date.now()}.mp4`};
+    dl.textContent="Unduh MP4";dl.hidden=false;
+    sizeEl.textContent=`Selesai. Klik Unduh MP4 (${W} \u00D7 ${H} px)`;
+  }catch(e){sizeEl.textContent="Gagal merekam: "+e.message;}
+  lockEls().forEach(e=>e.disabled=false);recBtn.disabled=false;recBtn.textContent="Rekam";
+}
 dl.onclick=()=>{
   if(!last)return;
   const a=document.createElement("a");a.href=last.url;a.download=last.name;
   document.body.appendChild(a);a.click();a.remove();
 };
-recBtn.onclick=()=>{if(rec&&rec.state!=="inactive")rec.stop();else startRec();};
+recBtn.onclick=()=>{if(serverOK)serverRecord();else if(rec&&rec.state!=="inactive")rec.stop();else startRec();};
 </script>
 </body>
 </html>
