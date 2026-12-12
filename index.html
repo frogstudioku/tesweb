@@ -39,6 +39,7 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 #rec.on{background:#E5483B;border-color:#E5483B;color:#fff}
 #rec.on::before{background:#fff;border-radius:2px}
 #rect{margin:0;color:#E5483B;font-weight:600}
+#dl{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow:hidden}
 .size{font-size:.85rem;color:var(--muted);margin-bottom:10px;font-variant-numeric:tabular-nums}
 .stage{flex:1;width:100%;min-height:0;display:flex;align-items:flex-start;justify-content:center}
@@ -84,8 +85,14 @@ iframe{display:block;border:0;background:#fff;border-radius:10px}
     <button data-m="tablet" aria-pressed="false">Tablet</button>
     <button data-m="phone" aria-pressed="false">Smartphone</button>
     <button id="rot" title="Putar layar">Putar</button>
+    <select id="fps" aria-label="Frame rate video">
+      <option value="60" selected>60 fps</option>
+      <option value="90">90 fps</option>
+      <option value="120">120 fps</option>
+    </select>
     <button id="rec" title="Rekam bingkai pratinjau">Rekam</button>
     <span id="rect" class="size" hidden>00:00</span>
+    <button id="dl" hidden>Unduh MP4</button>
   </div>
 </header>
 <main>
@@ -104,7 +111,6 @@ function render(){
   stage.innerHTML=`<div class="device ${mode}"><iframe src="${src}" width="${w}" height="${h}" title="Pratinjau"></iframe></div>`;
   sizeEl.textContent=`${w} × ${h} px`;
   fit();
-  if(window.recrop)recrop();
 }
 function fit(){
   const d=stage.querySelector(".device"); if(!d)return;
@@ -145,49 +151,67 @@ addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["+","-","=","_","0"].
 ["gesturestart","gesturechange","gestureend"].forEach(t=>addEventListener(t,e=>e.preventDefault()));
 document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
 
-/* Rekam layar: hanya bingkai perangkat yang terpilih */
-let rec=null,chunks=[],track=null,tmr=null;
-const recBtn=document.getElementById("rec"),recT=document.getElementById("rect");
+/* Rekam layar: video = area website saja, ukuran persis sesuai mode yang dipilih */
+let rec=null,raf=0,tmr=null,last=null;
+const recBtn=document.getElementById("rec"),recT=document.getElementById("rect"),dl=document.getElementById("dl");
+const lockEls=()=>document.querySelectorAll("header button:not(#rec),header select,header input");
 if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia||!window.MediaRecorder)recBtn.hidden=true;
-async function recrop(){
-  if(!rec||!track||!track.cropTo||!window.CropTarget)return;
-  const d=stage.querySelector(".device");
-  try{if(d)await track.cropTo(await CropTarget.fromElement(d));}catch(e){}
-}
 function resetRecUI(){
-  clearInterval(tmr);recT.hidden=true;recBtn.classList.remove("on");recBtn.textContent="Rekam";rec=null;track=null;
+  cancelAnimationFrame(raf);clearInterval(tmr);recT.hidden=true;
+  recBtn.classList.remove("on");recBtn.textContent="Rekam";
+  lockEls().forEach(e=>e.disabled=false);rec=null;
 }
 async function startRec(){
-  if(!stage.querySelector(".device")){sizeEl.textContent="Tampilkan website dulu sebelum merekam";return;}
+  const fr=stage.querySelector("iframe");
+  if(!fr){sizeEl.textContent="Tampilkan website dulu sebelum merekam";return;}
+  const W=+fr.getAttribute("width"),H=+fr.getAttribute("height"),fps=+document.getElementById("fps").value;
   let st;
-  try{
-    st=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false,preferCurrentTab:true,selfBrowserSurface:"include"});
-  }catch(e){return;}
-  track=st.getVideoTracks()[0];
-  let cropped=false;
-  if(window.CropTarget&&track.cropTo){
-    try{await track.cropTo(await CropTarget.fromElement(stage.querySelector(".device")));cropped=true;}catch(e){}
+  try{st=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:fps}},audio:false,preferCurrentTab:true,selfBrowserSurface:"include"});}
+  catch(e){return;}
+  const tr=st.getVideoTracks()[0];
+  if((tr.getSettings().displaySurface||"")!=="browser"){
+    st.getTracks().forEach(t=>t.stop());
+    sizeEl.textContent="Gunakan Chrome/Edge dan pilih \u201CTab ini\u201D (bukan layar penuh atau jendela).";
+    return;
   }
-  chunks=[];
-  const mt=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
-  const mr=new MediaRecorder(st,mt?{mimeType:mt,videoBitsPerSecond:8e6}:{videoBitsPerSecond:8e6});
+  const v=document.createElement("video");v.muted=true;v.playsInline=true;v.srcObject=st;
+  await v.play();
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const cx=cv.getContext("2d");cx.imageSmoothingQuality="high";
+  const draw=()=>{
+    if(v.videoWidth){
+      const r=fr.getBoundingClientRect(),sx=v.videoWidth/innerWidth,sy=v.videoHeight/innerHeight;
+      cx.drawImage(v,r.left*sx,r.top*sy,r.width*sx,r.height*sy,0,0,W,H);
+    }
+    raf=requestAnimationFrame(draw);
+  };
+  const mt=["video/mp4;codecs=avc1.640034","video/mp4;codecs=avc1.64002A","video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+  const opts={videoBitsPerSecond:Math.min(40e6,Math.round(W*H*fps*0.12))};if(mt)opts.mimeType=mt;
+  const chunks=[],mr=new MediaRecorder(cv.captureStream(fps),opts);
   mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   mr.onstop=()=>{
     st.getTracks().forEach(t=>t.stop());
-    const a=document.createElement("a");
-    a.href=URL.createObjectURL(new Blob(chunks,{type:"video/webm"}));
-    a.download=`rekaman-${mode}-${Date.now()}.webm`;
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    const ext=(mr.mimeType||"").includes("mp4")?"mp4":"webm";
+    if(last)URL.revokeObjectURL(last.url);
+    last={url:URL.createObjectURL(new Blob(chunks,{type:ext==="mp4"?"video/mp4":"video/webm"})),
+      name:`rekaman-${mode}-${W}x${H}-${fps}fps-${Date.now()}.${ext}`};
+    dl.textContent="Unduh "+ext.toUpperCase();dl.hidden=false;
     resetRecUI();
+    sizeEl.textContent=ext==="mp4"?`Selesai. Klik Unduh MP4 (${W} \u00D7 ${H} px, ${fps} fps)`:"Browser ini belum bisa menyimpan MP4, hasil berformat WebM. Perbarui Chrome/Edge.";
   };
-  track.onended=()=>{if(mr.state!=="inactive")mr.stop();};
-  rec=mr;mr.start(1000);
+  tr.onended=()=>{if(mr.state!=="inactive")mr.stop();};
+  rec=mr;dl.hidden=true;mr.start(1000);draw();
+  lockEls().forEach(e=>e.disabled=true);
   const t0=Date.now();
   recBtn.classList.add("on");recBtn.textContent="Berhenti";recT.hidden=false;recT.textContent="00:00";
   tmr=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);recT.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");},500);
-  if(!cropped)sizeEl.textContent="Merekam seluruh tab. Pilih \u201CTab ini\u201D di Chrome/Edge agar hanya bingkai yang terekam.";
+  sizeEl.textContent=`Merekam ${W} \u00D7 ${H} px \u00B7 ${fps} fps`;
 }
+dl.onclick=()=>{
+  if(!last)return;
+  const a=document.createElement("a");a.href=last.url;a.download=last.name;
+  document.body.appendChild(a);a.click();a.remove();
+};
 recBtn.onclick=()=>{if(rec&&rec.state!=="inactive")rec.stop();else startRec();};
 </script>
 </body>
