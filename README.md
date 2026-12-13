@@ -1,27 +1,7 @@
-# WebShot Studio
+# WebShot Studio — GitHub Pages
 
-Aplikasi web untuk mengambil screenshot website pada berbagai resolusi dan mengunduhnya sebagai JPG.
+Upload `index.html` ke root repository GitHub Pages, commit, lalu tunggu deploy.
 
-## Persyaratan
-- Node.js 18 atau lebih baru
-- Koneksi internet untuk membuka website yang akan dicapture
+Versi ini tidak membutuhkan Node.js/backend milik sendiri. Untuk membuat screenshot, halaman meminta layanan eksternal WordPress mShots. Akibatnya kualitas, waktu proses, ketersediaan, dan dukungan situs bergantung pada layanan tersebut. Login, situs yang dilindungi bot, dan full-page screenshot tidak dijamin.
 
-## Menjalankan secara lokal
-1. Ekstrak ZIP ini.
-2. Buka folder `webshot-studio` di Terminal.
-3. Jalankan `npm install`.
-4. Jalankan `npx playwright install chromium`.
-5. Jalankan `npm start`.
-6. Buka `http://localhost:3000`.
-
-## Fitur
-- Preset desktop, laptop, tablet landscape/portrait, smartphone dan smartphone XL.
-- Lebar dan tinggi dapat diubah manual.
-- Opsi full-page screenshot.
-- Output JPG kualitas 92.
-- Screenshot diproses di sisi server menggunakan Playwright.
-
-## Catatan
-Preview menggunakan iframe dan dapat diblokir oleh kebijakan website (X-Frame-Options/CSP). Capture dilakukan oleh Playwright di server, jadi tidak bergantung pada iframe. Sebagian website dengan login, CAPTCHA, proteksi bot, atau pembatasan akses dapat menolak proses capture.
-
-Untuk dipublikasikan ke internet, deploy aplikasi Node.js ini ke layanan hosting yang mendukung Node.js dan Chromium/Playwright. Jangan membuka endpoint capture sebagai layanan publik tanpa rate limit, pembatasan domain, dan perlindungan SSRF.
+GitHub Pages hanya meng-host file statis. Browser tidak dapat mengambil screenshot pixel-perfect dari sembarang website lintas domain secara mandiri karena batasan keamanan browser (same-origin/CORS). Untuk kontrol penuh diperlukan backend atau screenshot API khusus.
