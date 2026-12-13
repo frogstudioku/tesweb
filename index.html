@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jepret Layar — capture website jadi JPG</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#e8edf3;--card:#fff;--ink:#14213a;--mut:#596579;--line:#cbd3df;--acc:#2447e6}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1524;--card:#182238;--ink:#eef2fa;--mut:#9aa7bd;--line:#2d3a55;--acc:#5572ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Sora,system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:16px}
+h1{font-size:28px;margin:8px 0 2px;letter-spacing:-.02em}
+p{margin:0 0 14px;color:var(--mut)}
+.panel{background:var(--card);border-radius:16px;padding:14px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{display:grid;gap:4px;color:var(--mut);font-size:12px;flex:1;min-width:110px}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px}
+input,select,button,a.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px;height:44px;width:100%;min-width:0}
+input[type=checkbox]{width:20px;height:20px}
+button,a.btn{width:auto;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.main{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+#status{min-height:21px;margin:12px 0}
+.stage{position:relative;padding:14px;display:flex;justify-content:center}
+.stage i{position:absolute;width:26px;height:26px;border:3px solid var(--acc)}
+.stage i:nth-of-type(1){top:0;left:0;border-width:3px 0 0 3px}
+.stage i:nth-of-type(2){top:0;right:0;border-width:3px 3px 0 0}
+.stage i:nth-of-type(3){bottom:0;left:0;border-width:0 0 3px 3px}
+.stage i:nth-of-type(4){bottom:0;right:0;border-width:0 3px 3px 0}
+#box{overflow:hidden;background:#fff;position:relative}
+#frame{border:0;transform-origin:0 0;position:absolute;top:0;left:0}
+#shot{display:block;width:100%}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:#596579}
+summary{cursor:pointer;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>Jepret Layar</h1>
+<p>Tempel link, pilih perangkat, lalu simpan tampilannya sebagai JPG.</p>
+
+<div class="panel">
+  <div class="row">
+    <label>Link website<input id="url" type="url" inputmode="url" placeholder="contoh.com"></label>
+    <button id="show">Tampilkan</button>
+  </div>
+  <div class="row">
+    <label>Mode tampilan<select id="preset"></select></label>
+    <label>Lebar (px)<input id="w" type="number" min="240" max="3840"></label>
+    <label>Tinggi (px)<input id="h" type="number" min="240" max="3840"></label>
+    <button id="rotate">Putar</button>
+  </div>
+  <div class="row">
+    <label>Ketajaman<select id="dpr"><option value="1">1x (pas ukuran mode)</option><option value="2">2x (HD)</option><option value="3">3x (ultra)</option></select></label>
+    <label>Jeda sebelum capture<select id="wait"><option value="0">Otomatis</option><option value="3000">3 detik</option><option value="6000">6 detik</option></select></label>
+    <label class="chk"><input id="full" type="checkbox">Seluruh halaman</label>
+  </div>
+  <div class="row">
+    <button id="capture" class="main">Capture</button>
+    <a id="download" class="btn" hidden>Download JPG</a>
+    <button id="back" hidden>Kembali ke pratinjau</button>
+  </div>
+  <details>
+    <summary>API key Microlink (opsional)</summary>
+    <label>Disimpan di browser ini saja<input id="key" type="password" autocomplete="off"></label>
+  </details>
+</div>
+
+<div id="status" role="status"></div>
+<div class="stage" id="stage"><i></i><i></i><i></i><i></i>
+  <div id="box">
+    <iframe id="frame" title="Pratinjau website" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+    <img id="shot" alt="Hasil capture" hidden>
+    <div class="empty" id="empty">Pratinjau muncul di sini</div>
+  </div>
+</div>
+<p>Jika pratinjau kosong, website itu menolak ditampilkan di dalam bingkai. Tombol Capture biasanya tetap bisa dipakai.</p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const modes={
+ Desktop:[['4K UHD',3840,2160],['QHD',2560,1440],['WUXGA',1920,1200],['Full HD',1920,1080],['WSXGA+',1680,1050],['HD+',1600,900],['MacBook',1440,900],['Laptop',1366,768],['WXGA',1280,800],['HD',1280,720]],
+ Tablet:[['iPad Pro 12.9',1024,1366],['iPad Pro 11',834,1194],['iPad Air',820,1180],['Android tablet',800,1280],['iPad mini',768,1024]],
+ Smartphone:[['iPhone Pro Max',440,956],['iPhone Plus',430,932],['iPhone',393,852],['iPhone 14',390,844],['Android besar',412,915],['Galaxy',384,832],['Android kecil',360,800],['iPhone SE',375,667]]
+};
+let type='Desktop',link='',job=0,blobUrl='';
+for(const[group,list]of Object.entries(modes)){
+  const g=document.createElement('optgroup');g.label=group;
+  for(const[n,w,h]of list){const o=new Option(`${n} (${w} × ${h})`,`${w},${h},${group}`);g.append(o)}
+  $('preset').append(g);
+}
+$('preset').append(new Option('Ukuran sendiri','custom'));
+const size=()=>[clamp($('w').value),clamp($('h').value)];
+const clamp=v=>Math.min(3840,Math.max(240,Math.round(+v)||240));
+const say=t=>$('status').textContent=t;
+
+function fit(){
+  const[w,h]=size(),max=$('stage').clientWidth-28;
+  if(!$('shot').hidden){
+    const s=Math.min(1,max/w);
+    Object.assign($('box').style,{width:w*s+'px',height:'auto',maxHeight:'80vh',overflow:'auto'});
+    return;
+  }
+  const s=Math.min(1,max/w,innerHeight*.75/h);
+  Object.assign($('box').style,{width:w*s+'px',height:h*s+'px',maxHeight:'none',overflow:'hidden'});
+  Object.assign($('frame').style,{width:w+'px',height:h+'px',transform:`scale(${s})`});
+}
+function preview(){
+  job++;$('capture').disabled=false;
+  $('shot').hidden=$('download').hidden=$('back').hidden=true;
+  $('frame').hidden=false;$('empty').hidden=!!link;
+  const[w,h]=size(),d=+$('dpr').value;
+  say(`Layar ${w} × ${h} px, hasil JPG ${w*d} × ${$('full').checked?'sepanjang halaman':h*d+' px'}`);
+  fit();
+}
+function readUrl(){
+  let v=$('url').value.trim();
+  if(!v){say('Isi link website dulu.');return ''}
+  if(!/^https?:\/\//i.test(v))v='https://'+v;
+  try{const u=new URL(v);if(!u.hostname.includes('.'))throw 0;return u.href}
+  catch{say('Link tidak valid. Contoh: https://contoh.com');return ''}
+}
+function show(){
+  const v=readUrl();if(!v)return false;
+  if(v!==link){link=v;$('frame').src=v}
+  preview();return true;
+}
+function choose(){
+  const v=$('preset').value;if(v==='custom')return;
+  const[w,h,g]=v.split(',');$('w').value=w;$('h').value=h;type=g;preview();
+}
+async function capture(){
+  if(!show())return;
+  const mine=++job,[w,h]=size(),mobile=type!=='Desktop',key=$('key').value.trim();
+  const q=new URLSearchParams({url:link,screenshot:'true',meta:'false',force:'true',
+    'screenshot.type':'jpeg','screenshot.fullPage':$('full').checked,
+    'viewport.width':w,'viewport.height':h,'viewport.deviceScaleFactor':$('dpr').value,
+    'viewport.isMobile':mobile,'viewport.hasTouch':mobile});
+  if(+$('wait').value)q.set('waitForTimeout',$('wait').value);
+  $('capture').disabled=true;say('Sedang mengambil gambar, tunggu 5–30 detik…');
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),60000);
+  try{
+    const res=await fetch(`https://${key?'pro':'api'}.microlink.io/?${q}`,{signal:stop.signal,headers:key?{'x-api-key':key}:{}});
+    const json=await res.json();
+    if(res.status===429)throw new Error('Kuota harian habis. Coba lagi besok.');
+    if(json.code==='EPROXYNEEDED')throw new Error('Website ini memblokir capture. Coba isi API key gratis.');
+    if(json.status!=='success'||!json.data.screenshot)throw new Error(json.message||'Capture gagal. Periksa link lalu coba lagi.');
+    const src=json.data.screenshot.url;
+    let href=src,direct=true;
+    try{
+      const blob=await(await fetch(src,{signal:stop.signal})).blob();
+      if(mine!==job)return;
+      URL.revokeObjectURL(blobUrl);blobUrl=href=URL.createObjectURL(blob);
+    }catch{direct=false}
+    if(mine!==job)return;
+    $('shot').onload=()=>{
+      const name=`${new URL(link).hostname}_${$('shot').naturalWidth}x${$('shot').naturalHeight}.jpg`;
+      $('download').download=name;
+      say(direct?`Selesai: ${name}`:'Selesai. Tekan Download JPG, lalu tahan gambar untuk menyimpan.');
+    };
+    $('shot').src=href;$('download').href=href;
+    $('download').target=direct?'':'_blank';
+    $('shot').hidden=$('download').hidden=$('back').hidden=false;
+    $('frame').hidden=$('empty').hidden=true;
+    fit();
+  }catch(e){
+    if(mine===job)say(e.name==='AbortError'?'Terlalu lama. Coba lagi.':e instanceof TypeError?'Tidak bisa terhubung. Periksa internet atau API key.':e.message);
+  }finally{
+    clearTimeout(timer);if(mine===job)$('capture').disabled=false;
+  }
+}
+$('show').onclick=show;
+$('capture').onclick=capture;
+$('back').onclick=preview;
+$('url').onkeydown=e=>{if(e.key==='Enter')show()};
+$('preset').onchange=choose;
+$('w').onchange=$('h').onchange=()=>{$('preset').value='custom';preview()};
+$('rotate').onclick=()=>{[$('w').value,$('h').value]=[$('h').value,$('w').value];$('preset').value='custom';preview()};
+$('dpr').onchange=$('full').onchange=$('wait').onchange=preview;
+try{$('key').value=localStorage.getItem('mlKey')||''}catch{}
+$('key').onchange=()=>{try{localStorage.setItem('mlKey',$('key').value.trim())}catch{}};
+addEventListener('resize',fit);
+$('preset').value='1920,1080,Desktop';choose();
+</script>
+</body>
+</html>
