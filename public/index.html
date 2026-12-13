@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebShot Studio</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:#172033;background:#f4f6fa}
+*{box-sizing:border-box}body{margin:0}.top{height:68px;background:#fff;border-bottom:1px solid #e7eaf0;display:flex;align-items:center;padding:0 5vw;gap:12px}
+.logo{width:34px;height:34px;border-radius:10px;background:#242b3b;color:#fff;display:grid;place-items:center;font-weight:800}.brand{font-weight:750;font-size:18px}.tag{font-size:12px;color:#788195;margin-left:4px}
+main{max-width:1180px;margin:38px auto;padding:0 22px}.intro h1{font-size:30px;letter-spacing:-.8px;margin:0 0 8px}.intro p{margin:0;color:#697386}
+.panel{margin-top:26px;background:#fff;border:1px solid #e4e8ef;border-radius:16px;padding:22px;box-shadow:0 8px 28px #202c4410}
+label{font-size:13px;font-weight:650;display:block;margin-bottom:9px}.urlrow{display:flex;gap:10px}
+input[type=url],input[type=number]{border:1px solid #dce1e9;border-radius:9px;padding:13px;font:inherit;min-width:0;outline:none}input:focus{border-color:#667eea;box-shadow:0 0 0 3px #667eea20}
+#url{flex:1}.btn{border:0;border-radius:9px;padding:0 19px;background:#242b3b;color:#fff;font-weight:650;cursor:pointer}.btn:disabled{opacity:.55;cursor:wait}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:26px;margin-top:23px}.devices{display:flex;gap:8px;flex-wrap:wrap}
+.device{border:1px solid #dfe4ec;background:#fff;border-radius:9px;padding:10px 13px;cursor:pointer;color:#384256;font-weight:600}.device.active{border-color:#4d63d9;background:#f0f2ff;color:#394fc2}
+.dimensions{display:flex;align-items:center;gap:9px;margin-top:16px}.dimensions input{width:112px}.muted{font-size:12px;color:#7a8496}
+.check{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:13px;color:#515c70}.preview{border:1px solid #e2e6ed;border-radius:12px;background:#f8f9fc;min-height:220px;display:flex;align-items:center;justify-content:center;padding:18px;overflow:hidden}
+.device-frame{border:7px solid #222b3b;border-radius:13px;background:#fff;width:min(100%,440px);height:210px;overflow:hidden;box-shadow:0 8px 20px #17203320}.device-frame iframe{width:100%;height:100%;border:0}.placeholder{text-align:center;color:#929bad;font-size:13px;line-height:1.7}
+.actions{display:flex;align-items:center;gap:14px;margin-top:22px}.capture{height:46px;padding:0 22px;background:#4e61d8}.status{font-size:13px;color:#667085}.note{font-size:12px;color:#858e9f;line-height:1.6;margin-top:18px}
+@media(max-width:760px){main{margin:25px auto}.grid{grid-template-columns:1fr}.urlrow{flex-direction:column}.urlrow .btn{height:44px}.intro h1{font-size:25px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="logo">W</div><div><span class="brand">WebShot Studio</span><span class="tag">Website screenshot tool</span></div></header>
+<main>
+<section class="intro"><h1>Capture website di berbagai ukuran.</h1><p>Masukkan URL, pilih perangkat, lalu unduh hasil screenshot dalam format JPG.</p></section>
+<section class="panel">
+<label for="url">Website URL</label>
+<div class="urlrow"><input id="url" type="url" placeholder="https://contohwebsite.com" autocomplete="url"><button class="btn" id="load">Tampilkan Preview</button></div>
+<div class="grid">
+<div>
+<label>Mode perangkat</label>
+<div class="devices" id="devices">
+<button class="device active" data-w="1440" data-h="900">Desktop</button>
+<button class="device" data-w="1920" data-h="1080">Desktop HD</button>
+<button class="device" data-w="1366" data-h="768">Laptop</button>
+<button class="device" data-w="1024" data-h="768">Tablet landscape</button>
+<button class="device" data-w="768" data-h="1024">Tablet portrait</button>
+<button class="device" data-w="390" data-h="844">Smartphone</button>
+<button class="device" data-w="430" data-h="932">Smartphone XL</button>
+</div>
+<label style="margin-top:19px">Resolusi (px)</label>
+<div class="dimensions"><input id="width" type="number" min="320" max="3840" value="1440" aria-label="Lebar"><span>×</span><input id="height" type="number" min="320" max="6000" value="900" aria-label="Tinggi"><span class="muted">W × H</span></div>
+<label class="check"><input id="fullPage" type="checkbox"> Capture seluruh halaman (full page)</label>
+</div>
+<div>
+<label>Preview tampilan</label>
+<div class="preview" id="preview"><div class="placeholder">Preview akan muncul di sini<br>setelah URL ditampilkan.</div></div>
+</div>
+</div>
+<div class="actions"><button class="btn capture" id="capture">↓ &nbsp; Capture & Download JPG</button><span class="status" id="status">Siap digunakan</span></div>
+<p class="note">Catatan: Preview dapat tidak tampil pada website yang melarang iframe. Proses capture dilakukan melalui browser server sehingga tidak bergantung pada izin iframe. Website yang membutuhkan login, memblokir bot, atau memiliki proteksi khusus mungkin tidak dapat dicapture.</p>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const url=$('#url'), width=$('#width'), height=$('#height'), status=$('#status');
+let currentDevice='Desktop';
+$('#devices').addEventListener('click',e=>{
+ const b=e.target.closest('.device');if(!b)return;
+ document.querySelectorAll('.device').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+ width.value=b.dataset.w;height.value=b.dataset.h;currentDevice=b.textContent;
+});
+function normalizedUrl(){let v=url.value.trim();if(v&&!/^https?:\\/\\//i.test(v))v='https://'+v;return v}
+$('#load').onclick=()=>{
+ const v=normalizedUrl();if(!v){status.textContent='Masukkan URL terlebih dahulu.';return}
+ url.value=v;$('#preview').innerHTML=`<div class="device-frame"><iframe src="${v.replaceAll('&','&amp;').replaceAll('"','&quot;')}" title="Website preview"></iframe></div>`;
+ status.textContent='Preview dimuat jika website mengizinkan iframe.';
+};
+$('#capture').onclick=async()=>{
+ const v=normalizedUrl();if(!v){status.textContent='Masukkan URL website terlebih dahulu.';return}
+ const w=Number(width.value),h=Number(height.value);
+ if(!w||!h||w<320||h<320){status.textContent='Resolusi minimal 320 × 320 px.';return}
+ const btn=$('#capture');btn.disabled=true;status.textContent='Sedang mengambil screenshot…';
+ try{
+  const r=await fetch('/api/capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:v,width:w,height:h,fullPage:$('#fullPage').checked})});
+  if(!r.ok){const d=await r.json();throw new Error(d.error||'Capture gagal.')}
+  const blob=await r.blob(), link=document.createElement('a'), objectUrl=URL.createObjectURL(blob);
+  link.href=objectUrl;link.download=`webshot-${new URL(v).hostname}-${w}x${h}.jpg`;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(objectUrl);
+  status.textContent='Screenshot berhasil dibuat.';
+ }catch(e){status.textContent=e.message}
+ finally{btn.disabled=false}
+};
+</script>
+</body></html>
